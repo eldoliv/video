@@ -114,3 +114,7 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog h3 { font-size: 1rem; margin: 16px 0 8px; }
 dialog label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
 .lista .vis svg { width: 20px; height: 20px; }
+#cfgFontes li { flex-wrap: wrap; }
+.fonte-opc { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 0 var(--gutter) 12px; font-size: .85rem; }
+.fonte-opc select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--borda); border-radius: 8px; padding: 5px 8px; }
+dialog .fonte-opc label.marcar { display: inline-flex; gap: 6px; padding: 0; border: 0; align-items: center; }

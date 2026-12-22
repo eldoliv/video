@@ -87,6 +87,14 @@ function nomeFonte(f) {
   const atual = [...estado.fontes, ...fontesLocais.map(x => x.fonte), ...fontesTemp.map(x => x.fonte)].find(y => y.id === f.id) || f;
   return atual.apelido || atual.nome;
 }
+const fonteAtual = f => [...estado.fontes, ...fontesLocais.map(x => x.fonte), ...fontesTemp.map(x => x.fonte)].find(y => y.id === f.id) || f;
+// opções da fonte: categoria padrão das obras e "subpastas são coleções"
+async function ajustarFonte(fonte, campos) {
+  const alvo = fonteAtual(fonte);
+  for (const [k, v] of Object.entries(campos)) { if (v) alvo[k] = v; else delete alvo[k]; }
+  if (alvo.tipo === 'drive') { estado.fontesAtualizado = Date.now(); mudou(); }
+  else { const x = fontesLocais.find(y => y.fonte.id === alvo.id); if (x) await idb.set('fontes', alvo.id, { fonte: x.fonte, handle: x.handle }); }
+}
 async function renomearFonte(fonte, apelido) {
   apelido = (apelido || '').trim();
   if (fonte.tipo === 'drive') {
@@ -171,6 +179,8 @@ async function escanear(fresco) {
       await Promise.all(filhos.map(async n => {
         const cat = n.pasta && categoriaDaPasta(n.nome);
         if (cat) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, cat, dentro); }
+        // fonte com "subpastas são coleções": cada pasta da raiz agrupa obras (ex.: módulo de um curso -> cursos)
+        else if (n.pasta && fonteAtual(x.fonte).colecoes) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, null, dentro).colecao = n.nome; }
         else if (ehTitulo(n)) criarTitulo(n, null, filhos);
       }));
     } catch (e) { falhas.push({ fonte: x.fonte, erro: e }); }
@@ -203,6 +213,8 @@ function categoriaDe(t) {
   const p = estado.titulos[t.id];
   if (p && p.categoria) return p.categoria;
   if (t.catPasta) return t.catPasta;
+  const f = fonteAtual(t.fonte);
+  if (f.categoria) return f.categoria; // categoria padrão escolhida para a fonte
   return t.no.pasta ? 'serie' : 'filme';
 }
 

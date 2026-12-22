@@ -63,6 +63,7 @@ function cartao(t, p, cat, origem, extra) {
     onclick: e => { e.stopPropagation(); const f = alternarFavorito(t); e.currentTarget.setAttribute('aria-pressed', String(f)); e.currentTarget.innerHTML = f ? ICONE_ESTRELA : ICONE_ESTRELA_VAZIA; aviso(f ? 'Adicionado aos favoritos' : 'Removido dos favoritos'); } });
   const ir = extra && extra.ir || (() => { location.hash = '#/t/' + enc(t.id); });
   const sub = p && p.terminado ? el('div', { class: 'sub fim' }, '✓ Assistido') : el('div', { class: 'sub' }, textoProgresso(p) || 'Não iniciado');
+  if (t.colecao && !origem) origem = '📁 ' + t.colecao;
   const card = el('div', { class: 'card', role: 'link', tabindex: '0', onclick: ir, onkeydown: e => { if (e.key === 'Enter') ir(); } },
     el('div', { class: 'capa', 'data-id': t.id }, el('span', { class: 'muted' }, ICONE_CAT[cat])),
     el('span', { class: 'cat' }, CATEGORIAS[cat]),
@@ -77,7 +78,8 @@ async function telaBiblioteca(forcar, g) {
   if (!listaFontes().length) return tokenValido() ? telaSemFontes() : telaLogin();
   if (forcar || !escaneado) { carregando('Lendo suas pastas…'); falhasEscaneamento = await escanear(forcar); }
   if (g !== rotaGen) return;
-  const lista = ordenar([...titulos.values()]);
+  // obras de coleções ficam juntas e na ordem da coleção (módulo 01, 02...)
+  const lista = [...titulos.values()].sort((a, b) => natural(a.colecao || '', b.colecao || '') || natural(a.nome, b.nome));
   const contagem = new Map();
   for (const t of lista) contagem.set(semAcento(t.nome), (contagem.get(semAcento(t.nome)) || 0) + 1);
   const origemSe = t => contagem.get(semAcento(t.nome)) > 1 ? origemDe(t) : null;
@@ -182,6 +184,7 @@ async function telaTitulo(id, g) {
     el('div', { style: 'min-width:0' },
       el('h2', {}, t.nome),
       el('div', { class: 'muted', style: 'font-size:.9rem' }, resumo),
+      t.colecao ? el('div', { class: 'muted', style: 'font-size:.8rem' }, '📁 ' + t.colecao) : null,
       listaFontes().length > 1 ? el('div', { class: 'muted', style: 'font-size:.8rem' }, origemDe(t)) : null,
       el('div', { class: 'acoes' }, proximo ? el('button', { class: 'btn', onclick: () => assistir(id, proximo.id, tempoDe(proximo)) }, '▶ ' + rotuloBotao + (umSo ? '' : ` · ${proximo.curto}`)) : null, fav, fimBtn),
       el('div', { class: 'acoes' }, segCat),
@@ -229,8 +232,16 @@ function desenharFontes() {
     el('div', { class: 'abrir' }, el('span', {}, x.fonte.tipo === 'drive' ? '☁️' : '💻'), el('span', { class: 't' }, nomeFonte(x.fonte), x.fonte.apelido ? el('span', { class: 'muted', style: 'font-size:.8rem' }, ` · pasta ${x.fonte.nome}`) : null), SIT[x.situacao] ? el('span', { class: 'marca' }, SIT[x.situacao]) : null),
     x.situacao === 'permissao' ? el('button', { class: 'btn sec', style: 'padding:6px 12px', onclick: async () => { if (await permitirLocal(x.item)) { fontesMudaram = true; desenharFontes(); } } }, 'Permitir') : null,
     el('button', { class: 'icone-btn', 'aria-label': 'Dar um apelido a ' + nomeFonte(x.fonte), html: ICONE_LAPIS, onclick: async () => { const novo = prompt('Apelido desta fonte (deixe vazio para usar o nome da pasta):', x.fonte.apelido || ''); if (novo == null) return; await renomearFonte(x.fonte, novo); fontesMudaram = true; desenharFontes(); } }),
-    el('button', { class: 'icone-btn', 'aria-label': 'Remover ' + nomeFonte(x.fonte), html: ICONE_X, onclick: async () => { if (!confirm(`Tirar “${nomeFonte(x.fonte)}” da lista? Os arquivos não são apagados.`)) return; await removerFonte(x.fonte); fontesMudaram = true; desenharFontes(); } })));
+    el('button', { class: 'icone-btn', 'aria-label': 'Remover ' + nomeFonte(x.fonte), html: ICONE_X, onclick: async () => { if (!confirm(`Tirar “${nomeFonte(x.fonte)}” da lista? Os arquivos não são apagados.`)) return; await removerFonte(x.fonte); fontesMudaram = true; desenharFontes(); } }),
+    opcoesFonte(x.fonte)));
   ul.replaceChildren(...(itens.length ? itens : [el('li', {}, el('div', { class: 'abrir muted' }, 'Nenhuma pasta ainda.'))]));
+}
+function opcoesFonte(fonte) {
+  const f = fonteAtual(fonte);
+  const cat = el('select', { 'aria-label': 'Categoria das obras desta fonte', onchange: async e => { await ajustarFonte(f, { categoria: e.target.value }); fontesMudaram = true; } },
+    el('option', { value: '' }, 'Categoria: automática'), ...Object.entries(CATEGORIAS).map(([v, r]) => el('option', { value: v, selected: f.categoria === v ? '' : null }, 'Categoria: ' + r)));
+  const col = el('input', { type: 'checkbox', checked: f.colecoes ? '' : null, onchange: async e => { await ajustarFonte(f, { colecoes: e.target.checked }); fontesMudaram = true; } });
+  return el('div', { class: 'fonte-opc' }, cat, el('label', { class: 'marcar' }, col, 'Subpastas são coleções'));
 }
 $('#btnConfig').onclick = () => {
   marcarSeg('segTema', pref.tema); marcarSeg('segAuto', pref.autoProximo ? 'sim' : 'nao'); marcarSeg('segLeg', pref.legenda ? 'sim' : 'nao');

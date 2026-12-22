@@ -139,10 +139,10 @@ async function telaBiblioteca(forcar, g) {
 }
 
 // ---------- obra ----------
-async function telaTitulo(id, g) {
-  carregando();
+async function telaTitulo(id, g, forcar) {
+  carregando('Carregando a lista…');
   const t = await obterTitulo(id);
-  const eps = await episodios(t);
+  const eps = await episodios(t, forcar);
   if (g !== rotaGen) return;
   topo(t.nome, true);
   const p = estado.titulos[id] || { vistos: [] };
@@ -306,7 +306,7 @@ async function rotear(forcar) {
   try {
     if (!iniciado) { carregando('Abrindo seus vídeos…'); await iniciar(); }
     if (forcar && partes[0] !== '') { falhasEscaneamento = await escanear(true); }
-    if (partes[0] === 't' && partes[1]) return await telaTitulo(partes[1], g);
+    if (partes[0] === 't' && partes[1]) return await telaTitulo(partes[1], g, forcar);
     if (partes[0] === 'v' && partes[1]) return await telaPlayer(partes[1], partes[2], partes[3]);
     return await telaBiblioteca(forcar, g);
   } catch (e) { if (g === rotaGen) { if (player.classList.contains('aberto')) erroPlayer(e); else telaErro(e); } }

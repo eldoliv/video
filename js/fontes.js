@@ -234,7 +234,7 @@ function limitador(n) {
   return fn => new Promise((ok, falha) => { fila.push([fn, ok, falha]); prox(); });
 }
 const filaListas = limitador(8);
-async function episodios(t) {
+async function episodiosAoVivo(t) {
   const cat = categoriaDe(t);
   if (!t.no.pasta) {
     const pai = t.no.paiLista || [];
@@ -256,6 +256,25 @@ async function episodios(t) {
     return lista;
   }
   return andar(t.no, null, 1);
+}
+// A lista de episódios de obras do Drive fica guardada no aparelho (um curso grande leva vários segundos para
+// listar): abre na hora com a cópia guardada e atualiza em segundo plano; o botão ↻ força a lista nova.
+const epsMem = new Map();
+async function episodios(t, fresco) {
+  if (!fresco && epsMem.has(t.id)) return epsMem.get(t.id);
+  if (t.fonte.tipo !== 'drive' || !t.no.pasta) { const e = await episodiosAoVivo(t); epsMem.set(t.id, e); return e; }
+  const chave = 'eps:' + t.id;
+  const guardar = eps => { epsMem.set(t.id, eps); idb.set('capas', chave, { quando: Date.now(), eps: eps.map(e => ({ id: e.id, nome: e.nome, curto: e.curto, rotulo: e.rotulo, grupo: e.grupo, legs: (e.irmaos || []).filter(n => RX.legenda.test(n.nome)).map(n => ({ id: n.id, nome: n.nome })) })) }); return eps; };
+  if (!fresco) {
+    const c = await idb.get('capas', chave);
+    if (c && c.eps) {
+      const eps = c.eps.map(x => ({ ...x, titulo: t, no: nos.get(x.id) || novoNo(t.fonte, x.nome, false, x.id, x.id), irmaos: x.legs.map(l => nos.get(l.id) || novoNo(t.fonte, l.nome, false, l.id, l.id)) }));
+      epsMem.set(t.id, eps);
+      if (Date.now() - c.quando > 10 * 60e3) episodiosAoVivo(t).then(guardar).catch(() => {});
+      return eps;
+    }
+  }
+  return guardar(await episodiosAoVivo(t));
 }
 // legendas: "Nome.srt", "Nome.pt-BR.srt", "Nome.en.vtt" ao lado de "Nome.mp4"
 function legendasDe(ep) {

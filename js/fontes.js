@@ -241,8 +241,10 @@ async function episodiosAoVivo(t) {
     return [{ id: t.no.id, nome: t.no.nome, rotulo: t.nome, curto: t.nome, grupo: null, no: t.no, irmaos: pai, titulo: t }];
   }
   // cada nível devolve a sua própria lista (as subpastas são listadas em paralelo e juntadas na ordem certa)
+  const pastasVistas = [];
   async function andar(no, grupo, nivel) {
     const filhos = await filaListas(() => listar(no));
+    if (grupo) { const capa = filhos.find(n => !n.pasta && CAPA_RX.test(n.nome)); pastasVistas.push({ grupo, id: no.id, capa: capa ? capa.id : null }); }
     // ordena pelo nome exibido: "2" (Temporada 2) fica depois de "Temporada 1"
     const lista = ordenar(filhos.filter(n => !n.pasta && RX.video.test(n.nome)).map(n => {
       const curto = rotuloEp(n.nome, cat);
@@ -255,7 +257,9 @@ async function episodiosAoVivo(t) {
     }
     return lista;
   }
-  return andar(t.no, null, 1);
+  const eps = await andar(t.no, null, 1);
+  eps.pastas = pastasVistas;
+  return eps;
 }
 // A lista de episódios de obras do Drive fica guardada no aparelho (um curso grande leva vários segundos para
 // listar): abre na hora com a cópia guardada e atualiza em segundo plano; o botão ↻ força a lista nova.
@@ -264,11 +268,12 @@ async function episodios(t, fresco) {
   if (!fresco && epsMem.has(t.id)) return epsMem.get(t.id);
   if (t.fonte.tipo !== 'drive' || !t.no.pasta) { const e = await episodiosAoVivo(t); epsMem.set(t.id, e); return e; }
   const chave = 'eps:' + t.id;
-  const guardar = eps => { epsMem.set(t.id, eps); idb.set('capas', chave, { quando: Date.now(), eps: eps.map(e => ({ id: e.id, nome: e.nome, curto: e.curto, rotulo: e.rotulo, grupo: e.grupo, legs: (e.irmaos || []).filter(n => RX.legenda.test(n.nome)).map(n => ({ id: n.id, nome: n.nome })) })) }); return eps; };
+  const guardar = eps => { epsMem.set(t.id, eps); idb.set('capas', chave, { quando: Date.now(), pastas: eps.pastas || [], eps: eps.map(e => ({ id: e.id, nome: e.nome, curto: e.curto, rotulo: e.rotulo, grupo: e.grupo, legs: (e.irmaos || []).filter(n => RX.legenda.test(n.nome)).map(n => ({ id: n.id, nome: n.nome })) })) }); return eps; };
   if (!fresco) {
     const c = await idb.get('capas', chave);
     if (c && c.eps) {
       const eps = c.eps.map(x => ({ ...x, titulo: t, no: nos.get(x.id) || novoNo(t.fonte, x.nome, false, x.id, x.id), irmaos: x.legs.map(l => nos.get(l.id) || novoNo(t.fonte, l.nome, false, l.id, l.id)) }));
+      eps.pastas = c.pastas || [];
       epsMem.set(t.id, eps);
       if (Date.now() - c.quando > 10 * 60e3) episodiosAoVivo(t).then(guardar).catch(() => {});
       return eps;
@@ -304,7 +309,7 @@ async function srcVideo(no, baixarSeNaoDer) {
 
 // ---------- capas (cache no IndexedDB) ----------
 // prioridade: poster/capa/cover/folder na pasta da obra > outra imagem > miniatura do Drive > quadro do próprio vídeo
-const filaCapas = limitador(2);
+const filaCapas = limitador(3);
 const capasMem = new Map();
 async function capaDe(t) {
   if (capasMem.has(t.id)) return capasMem.get(t.id);
@@ -329,19 +334,43 @@ async function gerarCapa(t) {
     video = (await episodios(t))[0];
     video = video && video.no;
   }
-  if (!video) return null;
+  return video ? miniatura(video) : null;
+}
+// miniatura de um vídeo: a que o Drive gera; senão um quadro do próprio vídeo
+async function miniatura(video, largura = 480) {
   if (video.fonte.tipo === 'drive') {
     try {
       const f = await (await driveFetch(`${API}/files/${video.ref}?fields=thumbnailLink&supportsAllDrives=true`)).json();
       if (f.thumbnailLink) {
-        const r = await fetch(f.thumbnailLink.replace(/=s\d+$/, '=s480'), { headers: { Authorization: 'Bearer ' + token.valor } });
-        if (r.ok) return reduzir(await r.blob());
+        const r = await fetch(f.thumbnailLink.replace(/=s\d+$/, '=s' + largura), { headers: { Authorization: 'Bearer ' + token.valor } });
+        if (r.ok) return reduzir(await r.blob(), largura);
       }
     } catch (e) { if (e.login) throw e; }
   }
   const s = await srcVideo(video, false);
   if (!s) return null;
   try { return await quadroDoVideo(s.src); } finally { if (s.temporario) URL.revokeObjectURL(s.src); }
+}
+// capa de uma subpasta (temporada, módulo, curso): capa.jpg/poster.jpg dentro dela; senão a miniatura do 1º vídeo dela
+const capasGrupoMem = new Map();
+function capaGrupo(t, caminho) {
+  const k = t.id + '|' + caminho;
+  if (!capasGrupoMem.has(k)) capasGrupoMem.set(k, (async () => {
+    const eps = await episodios(t);
+    const pasta = (eps.pastas || []).find(p => p.grupo === caminho);
+    const chave = 'g:' + (pasta ? pasta.id : k);
+    const c = await idb.get('capas', chave);
+    if (c instanceof Blob) return c;
+    if (c === 'nada') return null;
+    const b = await filaCapas(async () => {
+      if (pasta && pasta.capa) return reduzir(await obterBlob(nos.get(pasta.capa) || novoNo(t.fonte, 'capa', false, pasta.capa, pasta.capa)), 360);
+      const ep = eps.find(e => e.grupo === caminho) || eps.find(e => (e.grupo || '').startsWith(caminho + ' · '));
+      return ep ? miniatura(ep.no, 360) : null;
+    });
+    await idb.set('capas', chave, b || 'nada');
+    return b;
+  })().catch(e => { capasGrupoMem.delete(k); if (!e.login) console.warn('capa do grupo', caminho, e); return null; }));
+  return capasGrupoMem.get(k);
 }
 function quadroDoVideo(src) {
   return new Promise((ok, falha) => {

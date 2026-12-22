@@ -127,3 +127,8 @@ details.grupo > summary .t { flex: 1; min-width: 0; overflow: hidden; text-overf
 details.grupo > summary .marca { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--bg-3); color: var(--fg-2); font-weight: 400; }
 details.grupo .lista { border: 0; border-top: 1px solid var(--borda); border-radius: 0; }
 details.grupo h3.secao { margin: 12px var(--gutter) 6px; }
+details.grupo .mini { flex: none; width: 96px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--bg-3); display: grid; place-items: center; font-size: 1.1rem; font-weight: 400; }
+details.grupo .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+details.grupo.n2 { margin: 10px var(--gutter) 12px; background: var(--bg); }
+details.grupo.n2 .mini { width: 80px; }
+details.grupo.n2 > summary { padding: 10px 12px; font-weight: 500; }

@@ -206,36 +206,50 @@ async function telaTitulo(id, g, forcar) {
       vis.onclick = () => { const v = alternarVisto(t, e); vis.setAttribute('aria-pressed', String(v)); li.classList.toggle('lido', v); };
       return li;
     };
-    // blocos pelo primeiro nível de pasta (temporada, módulo); dentro, subtítulos para os níveis seguintes
-    const blocos = [];
-    for (const e of eps) {
-      const topo = e.grupo ? e.grupo.split(' · ')[0] : '';
-      let b = blocos[blocos.length - 1];
-      if (!b || b.topo !== topo) blocos.push(b = { topo, eps: [] });
-      b.eps.push(e);
-    }
-    if (!blocos[0].topo) partes.push(el('h3', { class: 'secao' }, cat === 'curso' ? 'Aulas' : 'Episódios'));
-    const recolher = eps.length > 60; // muitas aulas: só o bloco em andamento fica aberto
-    for (const b of blocos) {
-      const corpo = [];
-      let sub = null, ul = null;
-      for (const e of b.eps) {
-        const resto = e.grupo ? e.grupo.split(' · ').slice(1).join(' · ') : '';
-        if (!ul || resto !== sub) {
-          if (resto) corpo.push(el('h3', { class: 'secao' }, resto));
-          ul = el('ul', { class: 'lista' }); corpo.push(ul); sub = resto;
-        }
-        ul.append(itemEp(e));
+    // Pastas viram blocos com capa que abrem e fecham (temporada/módulo e, dentro, curso);
+    // do 3º nível em diante, só subtítulos. Com muitas aulas, só fica aberto o caminho da aula atual.
+    const segs = e => e.grupo ? e.grupo.split(' · ') : [];
+    const atualSegs = atualIdx >= 0 ? segs(eps[atualIdx]) : segs(eps[0]);
+    function nivelHtml(lista, nivel) {
+      const saida = [];
+      let ul = null, subAnterior = null;
+      const blocos = [];
+      for (const e of lista) {
+        const seg = segs(e)[nivel];
+        let b = blocos[blocos.length - 1];
+        if (!b || b.seg !== seg) blocos.push(b = { seg, eps: [] });
+        b.eps.push(e);
       }
-      if (!b.topo) { partes.push(...corpo); continue; }
-      const vistosN = b.eps.filter(e => vistos.has(e.id)).length;
-      const aberto = !recolher || b.eps.some(e => e.id === p.episodio) || (atualIdx < 0 && b === blocos[0]);
-      partes.push(el('details', { class: 'grupo', open: aberto ? '' : null },
-        el('summary', {}, el('span', { class: 't' }, b.topo), el('span', { class: 'marca' }, `${vistosN}/${b.eps.length}`)), ...corpo));
+      for (const b of blocos) {
+        if (b.seg == null) { // aulas soltas neste nível
+          ul = el('ul', { class: 'lista' }); saida.push(ul);
+          b.eps.forEach(e => ul.append(itemEp(e)));
+          continue;
+        }
+        const caminho = segs(b.eps[0]).slice(0, nivel + 1).join(' · ');
+        if (nivel >= 2) { saida.push(el('h3', { class: 'secao' }, b.seg), ...nivelHtml(b.eps, nivel + 1)); continue; }
+        const vistosN = b.eps.filter(e => vistos.has(e.id)).length;
+        const noCaminho = atualSegs.slice(0, nivel + 1).join(' · ') === caminho;
+        const aberto = lista.length <= 60 || noCaminho;
+        const mini = el('span', { class: 'mini', 'data-grupo': caminho }, ICONE_CAT[cat]);
+        saida.push(el('details', { class: 'grupo' + (nivel ? ' n2' : ''), open: aberto ? '' : null },
+          el('summary', {}, mini, el('span', { class: 't' }, b.seg), el('span', { class: 'marca' }, `${vistosN}/${b.eps.length}`)),
+          ...nivelHtml(b.eps, nivel + 1)));
+      }
+      return saida;
     }
+    if (!eps.some(e => e.grupo)) partes.push(el('h3', { class: 'secao' }, cat === 'curso' ? 'Aulas' : 'Episódios'));
+    partes.push(...nivelHtml(eps, 0));
   }
   conteudo.replaceChildren(...partes);
   observarCapas(conteudo);
+  const io = new IntersectionObserver(ents => ents.forEach(async en => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    const b = await capaGrupo(t, en.target.dataset.grupo);
+    if (b) en.target.replaceChildren(el('img', { src: URL.createObjectURL(b), alt: '' }));
+  }), { rootMargin: '200px' });
+  conteudo.querySelectorAll('.mini[data-grupo]').forEach(m => io.observe(m));
   const atualEl = conteudo.querySelector('.lista .atual');
   if (atualEl) atualEl.scrollIntoView({ block: 'center' });
 }

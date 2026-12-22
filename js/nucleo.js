@@ -131,6 +131,7 @@ const idb = (() => {
     set: (loja, k, v) => op(loja, 'readwrite', s => s.put(v, k)),
     del: (loja, k) => op(loja, 'readwrite', s => s.delete(k)),
     todos: (loja) => op(loja, 'readonly', s => s.getAll()),
+    limpar: (loja) => op(loja, 'readwrite', s => s.clear()),
   };
 })();
 

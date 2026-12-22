@@ -304,7 +304,14 @@ $('#cfgSair').onclick = () => {
   fecharConfig();
 };
 $('#voltar').onclick = () => { location.hash = '#/'; };
-$('#btnAtualizar').onclick = () => { capasMem.clear(); rotear(true); };
+// ↻: relê as pastas e refaz capas e listas guardadas (para pegar capa.jpg nova, aulas novas etc.)
+$('#btnAtualizar').onclick = async () => {
+  await idb.limpar('capas');
+  capasMem.clear(); capasGrupoMem.clear(); epsMem.clear();
+  for (const u of capasUrl.values()) URL.revokeObjectURL(u);
+  capasUrl.clear();
+  rotear(true);
+};
 
 // ---------- rotas: #/  #/t/<obra>  #/v/<obra>/<episódio>/<segundos> ----------
 let iniciado = false;

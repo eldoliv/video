@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Vídeos</title>
+<link rel="privacy-policy" href="privacidade.html">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <button class="icone-btn" id="voltar" aria-label="Voltar" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+  </button>
+  <h1 id="titulo">Vídeos</h1>
+  <button class="icone-btn" id="btnAtualizar" aria-label="Atualizar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+  </button>
+  <button class="icone-btn" id="btnConfig" aria-label="Configurações e fontes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</header>
+<main id="conteudo"></main>
+
+<section id="player" aria-label="Player">
+  <div class="barras sup">
+    <button class="icone-btn" id="pFechar" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="titulo-cap" id="pTitulo"></div>
+    <button class="icone-btn" id="pAnt" aria-label="Episódio anterior" title="Episódio anterior"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="icone-btn" id="pProx" aria-label="Próximo episódio" title="Próximo episódio"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <button class="icone-btn" id="pMarcarAbertura" aria-label="A abertura termina aqui" title="A abertura termina aqui"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4v16"/><path d="M9 7l8 5-8 5z"/></svg></button>
+    <button class="icone-btn vel" id="pVel" aria-label="Velocidade">1x</button>
+    <button class="icone-btn" id="pTela" aria-label="Tela cheia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div id="palco"></div>
+  <button class="btn pular" id="pPular" hidden>Pular abertura ⏭</button>
+</section>
+
+<dialog id="dlgConfig">
+  <h3 style="margin-top:0">Fontes</h3>
+  <ul class="lista" id="cfgFontes"></ul>
+  <div class="acoes">
+    <button class="btn sec" id="cfgAddDrive">+ Pasta do Google Drive</button>
+    <button class="btn sec" id="cfgAddLocal">+ Pasta deste aparelho</button>
+  </div>
+  <p class="muted" id="cfgLocalAviso" style="font-size:.8rem" hidden></p>
+  <h3>Player</h3>
+  <label>Próximo episódio automático
+    <span class="seg" id="segAuto"><button data-v="sim">Sim</button><button data-v="nao">Não</button></span>
+  </label>
+  <label>Legenda ligada ao abrir
+    <span class="seg" id="segLeg"><button data-v="sim">Sim</button><button data-v="nao">Não</button></span>
+  </label>
+  <label>Tema
+    <span class="seg" id="segTema"><button data-v="auto">Auto</button><button data-v="dark">Escuro</button><button data-v="light">Claro</button></span>
+  </label>
+  <p class="muted" style="font-size:.8rem">Teclas: espaço pausa · ← → 10 s · F tela cheia · N/P próximo/anterior · &lt; &gt; velocidade · S pula a abertura</p>
+  <div class="acoes" style="justify-content:space-between">
+    <button class="btn sec" id="cfgSair">Sair da conta Google</button>
+    <button class="btn" id="cfgOk">Fechar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgDrive">
+  <h3 style="margin-top:0">Escolher pasta do Drive</h3>
+  <form class="colar" id="drvForm">
+    <input type="text" id="drvLink" placeholder="Colar o link da pasta" aria-label="Link da pasta do Drive" autocomplete="off">
+    <button class="btn" type="submit">Usar</button>
+  </form>
+  <p class="muted" id="drvMsg" style="font-size:.85rem;margin:6px 0 0" hidden></p>
+  <p class="muted" style="font-size:.85rem;margin:12px 0 6px">Ou navegue até ela:</p>
+  <div class="trilha" id="drvTrilha"></div>
+  <ul class="lista rolavel" id="drvLista"></ul>
+  <div class="acoes" style="justify-content:space-between">
+    <button class="btn sec" id="drvCancelar">Cancelar</button>
+    <button class="btn" id="drvUsar">Usar esta pasta</button>
+  </div>
+</dialog>
+
+<input type="file" id="inpPasta" webkitdirectory multiple hidden>
+
+<script src="js/nucleo.js"></script>
+<script src="js/fontes.js"></script>
+<script src="js/player.js"></script>
+<script src="js/telas.js"></script>
+</body>
+</html>

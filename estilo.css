@@ -118,3 +118,12 @@ dialog label { display: flex; align-items: center; justify-content: space-betwee
 .fonte-opc { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 0 var(--gutter) 12px; font-size: .85rem; }
 .fonte-opc select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--borda); border-radius: 8px; padding: 5px 8px; }
 dialog .fonte-opc label.marcar { display: inline-flex; gap: 6px; padding: 0; border: 0; align-items: center; }
+details.grupo { margin-top: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--bg-2); overflow: hidden; }
+details.grupo > summary { list-style: none; display: flex; gap: 10px; align-items: center; padding: 13px var(--gutter); cursor: pointer; font-weight: 600; }
+details.grupo > summary::-webkit-details-marker { display: none; }
+details.grupo > summary::before { content: '▸'; color: var(--fg-2); transition: transform .2s; }
+details.grupo[open] > summary::before { transform: rotate(90deg); }
+details.grupo > summary .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.grupo > summary .marca { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--bg-3); color: var(--fg-2); font-weight: 400; }
+details.grupo .lista { border: 0; border-top: 1px solid var(--borda); border-radius: 0; }
+details.grupo h3.secao { margin: 12px var(--gutter) 6px; }

@@ -175,12 +175,15 @@ async function escanear(fresco) {
   await Promise.all(fontesAtivas().map(async x => {
     try {
       const raiz = raizDe(x);
+      const opc = fonteAtual(x.fonte);
+      // "a pasta inteira é uma obra só": a fonte vira um título (ex.: um curso com módulos, cursos e aulas)
+      if (opc.modo === 'unica') { criarTitulo(raiz, null).nome = nomeFonte(opc); return; }
       const filhos = await listar(raiz, fresco);
       await Promise.all(filhos.map(async n => {
         const cat = n.pasta && categoriaDaPasta(n.nome);
         if (cat) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, cat, dentro); }
         // fonte com "subpastas são coleções": cada pasta da raiz agrupa obras (ex.: módulo de um curso -> cursos)
-        else if (n.pasta && fonteAtual(x.fonte).colecoes) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, null, dentro).colecao = n.nome; }
+        else if (n.pasta && (opc.modo === 'colecoes' || opc.colecoes)) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, null, dentro).colecao = n.nome; }
         else if (ehTitulo(n)) criarTitulo(n, null, filhos);
       }));
     } catch (e) { falhas.push({ fonte: x.fonte, erro: e }); }
@@ -219,7 +222,7 @@ function categoriaDe(t) {
 }
 
 // ---------- episódios ----------
-// Vídeos soltos na pasta da obra vêm primeiro; cada subpasta vira um grupo (temporada, módulo...), até 3 níveis.
+// Vídeos soltos na pasta da obra vêm primeiro; cada subpasta vira um grupo (temporada, módulo...), até 4 níveis.
 // Cada episódio guarda a lista da pasta onde está, para achar a legenda com o mesmo nome.
 function limitador(n) {
   let ativos = 0; const fila = [];
@@ -230,7 +233,7 @@ function limitador(n) {
   };
   return fn => new Promise((ok, falha) => { fila.push([fn, ok, falha]); prox(); });
 }
-const filaListas = limitador(4);
+const filaListas = limitador(8);
 async function episodios(t) {
   const cat = categoriaDe(t);
   if (!t.no.pasta) {
@@ -245,7 +248,7 @@ async function episodios(t) {
       const curto = rotuloEp(n.nome, cat);
       return { id: n.id, nome: n.nome, curto, rotulo: grupo ? `${grupo} · ${curto}` : curto, grupo, no: n, irmaos: filhos, titulo: t };
     }), 'curto');
-    if (nivel < 3) {
+    if (nivel < 4) { // obra > módulo > curso > submódulo
       const pastas = ordenar(filhos.filter(n => n.pasta).map(n => ({ no: n, r: rotuloGrupo(n.nome, cat) })), 'r');
       const subs = await Promise.all(pastas.map(p => andar(p.no, grupo ? `${grupo} · ${p.r}` : p.r, nivel + 1)));
       for (const sub of subs) lista.push(...sub);

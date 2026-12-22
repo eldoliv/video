@@ -193,28 +193,46 @@ async function telaTitulo(id, g) {
   if (!eps.length) partes.push(el('p', { class: 'muted' }, 'Esta pasta não tem vídeos que eu saiba abrir.'));
 
   if (!umSo && eps.length) {
-    let ul = el('ul', { class: 'lista' }), grupo;
-    if (!eps[0].grupo) partes.push(el('h3', { class: 'secao' }, cat === 'curso' ? 'Aulas' : 'Episódios'));
-    for (const e of eps) {
-      if (e.grupo !== grupo && e.grupo) {
-        if (ul.children.length) partes.push(ul);
-        partes.push(el('h3', { class: 'secao' }, e.grupo));
-        ul = el('ul', { class: 'lista' });
-      }
-      grupo = e.grupo;
+    const itemEp = e => {
       const atual = e.id === p.episodio;
       const visto = vistos.has(e.id);
       const vis = el('button', { class: 'vis', 'aria-label': visto ? 'Desmarcar assistido' : 'Marcar assistido', 'aria-pressed': String(visto), html: ICONE_CHECK });
-      vis.onclick = () => { const v = alternarVisto(t, e); vis.setAttribute('aria-pressed', String(v)); li.classList.toggle('lido', v); };
       const li = el('li', { class: (visto ? 'lido ' : '') + (atual ? 'atual' : '') },
         el('button', { class: 'abrir', onclick: () => assistir(id, e.id, tempoDe(e)) },
           el('span', { class: 't' }, e.curto,
             atual && p.duracao && !visto ? el('span', { class: 'sub-ep' }, `${fmtTempo(p.tempo)} de ${fmtTempo(p.duracao)}`) : null,
             atual && p.duracao && !visto ? el('div', { class: 'ep-prog' }, el('i', { style: `width:${Math.min(100, p.tempo / p.duracao * 100)}%` })) : null)),
         vis);
-      ul.append(li);
+      vis.onclick = () => { const v = alternarVisto(t, e); vis.setAttribute('aria-pressed', String(v)); li.classList.toggle('lido', v); };
+      return li;
+    };
+    // blocos pelo primeiro nível de pasta (temporada, módulo); dentro, subtítulos para os níveis seguintes
+    const blocos = [];
+    for (const e of eps) {
+      const topo = e.grupo ? e.grupo.split(' · ')[0] : '';
+      let b = blocos[blocos.length - 1];
+      if (!b || b.topo !== topo) blocos.push(b = { topo, eps: [] });
+      b.eps.push(e);
     }
-    partes.push(ul);
+    if (!blocos[0].topo) partes.push(el('h3', { class: 'secao' }, cat === 'curso' ? 'Aulas' : 'Episódios'));
+    const recolher = eps.length > 60; // muitas aulas: só o bloco em andamento fica aberto
+    for (const b of blocos) {
+      const corpo = [];
+      let sub = null, ul = null;
+      for (const e of b.eps) {
+        const resto = e.grupo ? e.grupo.split(' · ').slice(1).join(' · ') : '';
+        if (!ul || resto !== sub) {
+          if (resto) corpo.push(el('h3', { class: 'secao' }, resto));
+          ul = el('ul', { class: 'lista' }); corpo.push(ul); sub = resto;
+        }
+        ul.append(itemEp(e));
+      }
+      if (!b.topo) { partes.push(...corpo); continue; }
+      const vistosN = b.eps.filter(e => vistos.has(e.id)).length;
+      const aberto = !recolher || b.eps.some(e => e.id === p.episodio) || (atualIdx < 0 && b === blocos[0]);
+      partes.push(el('details', { class: 'grupo', open: aberto ? '' : null },
+        el('summary', {}, el('span', { class: 't' }, b.topo), el('span', { class: 'marca' }, `${vistosN}/${b.eps.length}`)), ...corpo));
+    }
   }
   conteudo.replaceChildren(...partes);
   observarCapas(conteudo);
@@ -240,8 +258,10 @@ function opcoesFonte(fonte) {
   const f = fonteAtual(fonte);
   const cat = el('select', { 'aria-label': 'Categoria das obras desta fonte', onchange: async e => { await ajustarFonte(f, { categoria: e.target.value }); fontesMudaram = true; } },
     el('option', { value: '' }, 'Categoria: automática'), ...Object.entries(CATEGORIAS).map(([v, r]) => el('option', { value: v, selected: f.categoria === v ? '' : null }, 'Categoria: ' + r)));
-  const col = el('input', { type: 'checkbox', checked: f.colecoes ? '' : null, onchange: async e => { await ajustarFonte(f, { colecoes: e.target.checked }); fontesMudaram = true; } });
-  return el('div', { class: 'fonte-opc' }, cat, el('label', { class: 'marcar' }, col, 'Subpastas são coleções'));
+  const modoAtual = f.modo || (f.colecoes ? 'colecoes' : '');
+  const modo = el('select', { 'aria-label': 'Como organizar esta fonte', onchange: async e => { await ajustarFonte(f, { modo: e.target.value, colecoes: null }); fontesMudaram = true; } },
+    ...[['', 'Cada subpasta é uma obra'], ['colecoes', 'Subpastas são coleções de obras'], ['unica', 'A pasta inteira é uma obra só']].map(([v, r]) => el('option', { value: v, selected: modoAtual === v ? '' : null }, r)));
+  return el('div', { class: 'fonte-opc' }, cat, modo);
 }
 $('#btnConfig').onclick = () => {
   marcarSeg('segTema', pref.tema); marcarSeg('segAuto', pref.autoProximo ? 'sim' : 'nao'); marcarSeg('segLeg', pref.legenda ? 'sim' : 'nao');

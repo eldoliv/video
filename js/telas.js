@@ -61,7 +61,14 @@ function cartao(t, p, cat, origem, extra) {
   const fr = fracaoProgresso(p);
   const fav = el('button', { class: 'fav-btn', 'aria-label': 'Favorito', 'aria-pressed': String(!!(p && p.favorito)), html: p && p.favorito ? ICONE_ESTRELA : ICONE_ESTRELA_VAZIA,
     onclick: e => { e.stopPropagation(); const f = alternarFavorito(t); e.currentTarget.setAttribute('aria-pressed', String(f)); e.currentTarget.innerHTML = f ? ICONE_ESTRELA : ICONE_ESTRELA_VAZIA; aviso(f ? 'Adicionado aos favoritos' : 'Removido dos favoritos'); } });
-  const ir = extra && extra.ir || (() => { location.hash = '#/t/' + enc(t.id); });
+  const ir = async () => {
+    if (t.fonte.tipo === 'drive' && !tokenValido()) {
+      if (!(await garantirTokenNoClique(t.fonte))) return;
+      carregarEstado().catch(() => {});
+    }
+    if (extra && extra.ir) extra.ir();
+    else location.hash = '#/t/' + enc(t.id);
+  };
   const sub = p && p.terminado ? el('div', { class: 'sub fim' }, '✓ Assistido') : el('div', { class: 'sub' }, textoProgresso(p) || 'Não iniciado');
   if (t.colecao && !origem) origem = '📁 ' + t.colecao;
   const card = el('div', { class: 'card', role: 'link', tabindex: '0', onclick: ir, onkeydown: e => { if (e.key === 'Enter') ir(); } },
@@ -87,7 +94,12 @@ async function telaBiblioteca(forcar, g) {
   const frag = document.createDocumentFragment();
 
   const driveSemLogin = estado.fontes.length && !tokenValido();
-  if (driveSemLogin) frag.append(el('div', { class: 'faixa' }, el('span', {}, `Entre com o Google para ver ${estado.fontes.length === 1 ? 'a pasta' : 'as ' + estado.fontes.length + ' pastas'} do Drive.`), el('button', { class: 'btn', onclick: e => entrarGoogle(e.currentTarget) }, 'Entrar')));
+  if (driveSemLogin) {
+    const msgFaixa = lista.length
+      ? 'Sessão do Google expirada — toque em qualquer vídeo ou em Reconectar.'
+      : `Entre com o Google para ver ${estado.fontes.length === 1 ? 'a pasta' : 'as ' + estado.fontes.length + ' pastas'} do Drive.`;
+    frag.append(el('div', { class: 'faixa' }, el('span', {}, msgFaixa), el('button', { class: 'btn', onclick: e => entrarGoogle(e.currentTarget) }, lista.length ? 'Reconectar' : 'Entrar')));
+  }
   for (const x of fontesLocais.filter(y => !y.permitido)) {
     frag.append(el('div', { class: 'faixa' }, el('span', {}, `Permitir de novo o acesso à pasta “${nomeFonte(x.fonte)}”.`), el('button', { class: 'btn', onclick: async () => { if (await permitirLocal(x)) { escaneado = false; rotear(); } } }, 'Permitir')));
   }
@@ -179,6 +191,12 @@ async function telaTitulo(id, g, forcar) {
       definirPular(t, seg); p.pular = seg; pularRot.textContent = pularTxt();
     } }, 'Alterar'));
 
+  const assistirComLogin = async (epId, tempo) => {
+    if (t.fonte.tipo === 'drive' && !tokenValido()) {
+      if (!(await garantirTokenNoClique(t.fonte))) return;
+    }
+    assistir(id, epId, tempo);
+  };
   const cab = el('div', { class: 'cab-titulo' },
     el('div', { class: 'capa', 'data-id': id }, ICONE_CAT[cat]),
     el('div', { style: 'min-width:0' },
@@ -186,7 +204,7 @@ async function telaTitulo(id, g, forcar) {
       el('div', { class: 'muted', style: 'font-size:.9rem' }, resumo),
       t.colecao ? el('div', { class: 'muted', style: 'font-size:.8rem' }, '📁 ' + t.colecao) : null,
       listaFontes().length > 1 ? el('div', { class: 'muted', style: 'font-size:.8rem' }, origemDe(t)) : null,
-      el('div', { class: 'acoes' }, proximo ? el('button', { class: 'btn', onclick: () => assistir(id, proximo.id, tempoDe(proximo)) }, '▶ ' + rotuloBotao + (umSo ? '' : ` · ${proximo.curto}`)) : null, fav, fimBtn),
+      el('div', { class: 'acoes' }, proximo ? el('button', { class: 'btn', onclick: () => assistirComLogin(proximo.id, tempoDe(proximo)) }, '▶ ' + rotuloBotao + (umSo ? '' : ` · ${proximo.curto}`)) : null, fav, fimBtn),
       el('div', { class: 'acoes' }, segCat),
       umSo ? null : pularCfg));
   const partes = [cab];
@@ -198,7 +216,7 @@ async function telaTitulo(id, g, forcar) {
       const visto = vistos.has(e.id);
       const vis = el('button', { class: 'vis', 'aria-label': visto ? 'Desmarcar assistido' : 'Marcar assistido', 'aria-pressed': String(visto), html: ICONE_CHECK });
       const li = el('li', { class: (visto ? 'lido ' : '') + (atual ? 'atual' : '') },
-        el('button', { class: 'abrir', onclick: () => assistir(id, e.id, tempoDe(e)) },
+        el('button', { class: 'abrir', onclick: () => assistirComLogin(e.id, tempoDe(e)) },
           el('span', { class: 't' }, e.curto,
             atual && p.duracao && !visto ? el('span', { class: 'sub-ep' }, `${fmtTempo(p.tempo)} de ${fmtTempo(p.duracao)}`) : null,
             atual && p.duracao && !visto ? el('div', { class: 'ep-prog' }, el('i', { style: `width:${Math.min(100, p.tempo / p.duracao * 100)}%` })) : null)),
@@ -300,12 +318,16 @@ $('#cfgOk').onclick = fecharConfig;
 $('#cfgSair').onclick = () => {
   salvarEstado();
   try { if (token) google.accounts.oauth2.revoke(token.valor); } catch {}
-  token = null; ls.del('token'); estadoCarregado = false; fontesMudaram = true;
+  token = null; ls.del('token'); ls.del('login_email'); estadoCarregado = false; fontesMudaram = true;
   fecharConfig();
 };
 $('#voltar').onclick = () => { location.hash = '#/'; };
 // ↻: relê as pastas e refaz capas e listas guardadas (para pegar capa.jpg nova, aulas novas etc.)
 $('#btnAtualizar').onclick = async () => {
+  if (estado.fontes.length && !tokenValido()) {
+    if (!(await garantirTokenNoClique())) return;
+    await carregarEstado().catch(() => {});
+  }
   await idb.limpar('capas');
   capasMem.clear(); capasGrupoMem.clear(); epsMem.clear();
   for (const u of capasUrl.values()) URL.revokeObjectURL(u);
@@ -317,7 +339,10 @@ $('#btnAtualizar').onclick = async () => {
 let iniciado = false;
 async function iniciar() {
   await carregarFontesLocais();
-  if (tokenValido()) { try { await carregarEstado(); } catch (e) { if (!e.login) console.warn(e); } }
+  if (tokenValido()) {
+    if (!ls.get('login_email')) salvarEmailUsuario();
+    try { await carregarEstado(); } catch (e) { if (!e.login) console.warn(e); }
+  }
   iniciado = true;
 }
 async function rotear(forcar) {
@@ -334,4 +359,6 @@ async function rotear(forcar) {
 }
 window.addEventListener('hashchange', () => rotear());
 window.addEventListener('load', () => rotear());
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => notificarServiceWorkerToken()).catch(e => console.warn('service worker', e));
+}

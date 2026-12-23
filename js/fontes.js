@@ -152,7 +152,7 @@ function montarTemp(files) {
   return true;
 }
 async function removerFonte(fonte) {
-  if (fonte.tipo === 'drive') { estado.fontes = estado.fontes.filter(f => f.id !== fonte.id); estado.fontesAtualizado = Date.now(); mudou(); }
+  if (fonte.tipo === 'drive') { estado.fontes = estado.fontes.filter(f => f.id !== fonte.id); estado.fontesAtualizado = Date.now(); mudou(); await idb.del('capas', 'catalogo:' + fonte.id); }
   else if (fonte.tipo === 'local') { fontesLocais = fontesLocais.filter(x => x.fonte.id !== fonte.id); await idb.del('fontes', fonte.id); }
   else { const i = fontesTemp.findIndex(x => x.fonte.id === fonte.id); if (i >= 0) fontesTemp.splice(i, 1); }
   for (const [id, t] of titulos) if (t.fonte.id === fonte.id) titulos.delete(id);
@@ -167,6 +167,22 @@ function criarTitulo(no, catPasta, irmaos) {
   const t = { id: no.id, nome: no.pasta ? no.nome : semExt(no.nome), no, fonte: no.fonte, catPasta };
   titulos.set(t.id, t); return t;
 }
+async function restaurarCatalogoDrive(f) {
+  const opc = fonteAtual(f);
+  if (opc.modo === 'unica') {
+    const raiz = raizDe({ fonte: f });
+    criarTitulo(raiz, null).nome = nomeFonte(opc);
+    return;
+  }
+  const salvo = await idb.get('capas', 'catalogo:' + f.id);
+  if (!Array.isArray(salvo)) return;
+  for (const item of salvo) {
+    const no = novoNo(f, item.noNome || item.nome, item.pasta, item.id, item.ref, item.tamanho);
+    const t = { id: item.id, nome: item.nome, no, fonte: f, catPasta: item.catPasta };
+    if (item.colecao) t.colecao = item.colecao;
+    titulos.set(t.id, t);
+  }
+}
 let escaneado = false;
 async function escanear(fresco) {
   if (fresco) cacheLista.clear();
@@ -177,17 +193,32 @@ async function escanear(fresco) {
       const raiz = raizDe(x);
       const opc = fonteAtual(x.fonte);
       // "a pasta inteira é uma obra só": a fonte vira um título (ex.: um curso com módulos, cursos e aulas)
-      if (opc.modo === 'unica') { criarTitulo(raiz, null).nome = nomeFonte(opc); return; }
-      const filhos = await listar(raiz, fresco);
-      await Promise.all(filhos.map(async n => {
-        const cat = n.pasta && categoriaDaPasta(n.nome);
-        if (cat) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, cat, dentro); }
-        // fonte com "subpastas são coleções": cada pasta da raiz agrupa obras (ex.: módulo de um curso -> cursos)
-        else if (n.pasta && (opc.modo === 'colecoes' || opc.colecoes)) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, null, dentro).colecao = n.nome; }
-        else if (ehTitulo(n)) criarTitulo(n, null, filhos);
-      }));
-    } catch (e) { falhas.push({ fonte: x.fonte, erro: e }); }
+      if (opc.modo === 'unica') { criarTitulo(raiz, null).nome = nomeFonte(opc); }
+      else {
+        const filhos = await listar(raiz, fresco);
+        await Promise.all(filhos.map(async n => {
+          const cat = n.pasta && categoriaDaPasta(n.nome);
+          if (cat) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, cat, dentro); }
+          // fonte com "subpastas são coleções": cada pasta da raiz agrupa obras (ex.: módulo de um curso -> cursos)
+          else if (n.pasta && (opc.modo === 'colecoes' || opc.colecoes)) { const dentro = await listar(n, fresco); for (const m of dentro) if (ehTitulo(m)) criarTitulo(m, null, dentro).colecao = n.nome; }
+          else if (ehTitulo(n)) criarTitulo(n, null, filhos);
+        }));
+      }
+      if (x.fonte.tipo === 'drive') {
+        const daFonte = [...titulos.values()].filter(t => t.fonte.id === x.fonte.id).map(t => ({
+          id: t.id, nome: t.nome, noNome: t.no.nome, pasta: t.no.pasta, ref: t.no.ref, tamanho: t.no.tamanho,
+          catPasta: t.catPasta, colecao: t.colecao || null,
+        }));
+        idb.set('capas', 'catalogo:' + x.fonte.id, daFonte);
+      }
+    } catch (e) {
+      falhas.push({ fonte: x.fonte, erro: e });
+      if (x.fonte.tipo === 'drive') await restaurarCatalogoDrive(x.fonte);
+    }
   }));
+  if (!tokenValido()) {
+    await Promise.all(estado.fontes.map(f => restaurarCatalogoDrive(f)));
+  }
   escaneado = true;
   return falhas;
 }

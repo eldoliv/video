@@ -77,9 +77,21 @@ async function carregarEpisodio(tempo) {
   } catch (e) { if (g === P.gen) erroPlayer(e); }
 }
 function erroPlayer(e) {
-  if (e && e.login) { fecharPlayer(); return telaLogin('Sua sessão do Google expirou. Entre de novo para continuar.'); }
   const t = P.video && P.video.currentTime;
-  palco.replaceChildren(el('div', { class: 'fim-ep' }, el('p', {}, String(e && e.message || e)), el('button', { class: 'btn', onclick: () => carregarEpisodio(t) }, 'Tentar de novo')));
+  if (e && e.login) {
+    palco.replaceChildren(el('div', { class: 'fim-ep' },
+      el('p', {}, 'Sua sessão do Google expirou.'),
+      el('button', { class: 'btn', onclick: async () => {
+        if (await garantirTokenNoClique(P.t && P.t.fonte)) carregarEpisodio(t);
+      } }, 'Reconectar e continuar')));
+    return;
+  }
+  palco.replaceChildren(el('div', { class: 'fim-ep' }, el('p', {}, String(e && e.message || e)), el('button', { class: 'btn', onclick: async () => {
+    if (P.t && P.t.fonte.tipo === 'drive' && !tokenValido()) {
+      if (!(await garantirTokenNoClique(P.t.fonte))) return;
+    }
+    carregarEpisodio(t);
+  } }, 'Tentar de novo')));
 }
 function salvarTempo(forcar) {
   const v = P.video;
@@ -88,9 +100,12 @@ function salvarTempo(forcar) {
   registrarTempo(P.t, epAtual(), v.currentTime, v.duration);
   history.replaceState(null, '', rotaPlayer(P.t.id, epAtual().id, v.currentTime));
 }
-function irEpisodio(delta) {
+async function irEpisodio(delta) {
   const n = P.idx + delta;
   if (n < 0 || n >= P.eps.length) return;
+  if (P.t && P.t.fonte.tipo === 'drive' && !tokenValido()) {
+    if (!(await garantirTokenNoClique(P.t.fonte))) return;
+  }
   P.idx = n;
   history.replaceState(null, '', rotaPlayer(P.t.id, epAtual().id, ''));
   carregarEpisodio(0);

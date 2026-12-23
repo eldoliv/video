@@ -95,6 +95,12 @@ h3.secao { font-size: .95rem; margin: 18px 0 8px; color: var(--fg-2); font-weigh
 #palco { position: absolute; inset: 0; display: grid; place-items: center; }
 #palco video::cue { background: rgba(0,0,0,.65); }
 #palco video { width: 100%; height: 100%; background: #000; }
+#palco .audio-palco { width: min(520px, 100%); padding: 24px var(--gutter); text-align: center; color: #eee; }
+#palco .audio-palco .capa { width: min(280px, 72vw); aspect-ratio: 16 / 9; margin: 0 auto 16px; border-radius: 12px; }
+#palco .audio-palco h3 { margin: 0 0 6px; font-size: 1.05rem; }
+#palco .audio-palco .sub { font-size: .85rem; color: #aaa; margin-bottom: 16px; }
+#palco audio { width: 100%; }
+.spinner-sobre { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); z-index: 4; pointer-events: none; }
 .pular { position: absolute; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 90px); z-index: 4; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
 .fim-ep { color: #ddd; text-align: center; padding: 24px var(--gutter); }
 .fim-ep .btn { margin-top: 12px; }

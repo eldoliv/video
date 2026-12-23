@@ -296,7 +296,7 @@ function opcoesFonte(fonte) {
   return el('div', { class: 'fonte-opc' }, cat, modo);
 }
 $('#btnConfig').onclick = () => {
-  marcarSeg('segTema', pref.tema); marcarSeg('segAuto', pref.autoProximo ? 'sim' : 'nao'); marcarSeg('segLeg', pref.legenda ? 'sim' : 'nao');
+  marcarSeg('segTema', pref.tema); marcarSeg('segAuto', pref.autoProximo ? 'sim' : 'nao'); marcarSeg('segLeg', pref.legenda ? 'sim' : 'nao'); marcarSeg('segAudio', pref.soAudio ? 'sim' : 'nao');
   $('#cfgSair').hidden = !tokenValido();
   const nota = $('#cfgLocalAviso');
   nota.hidden = false;
@@ -312,6 +312,7 @@ $('#cfgAddLocal').onclick = async () => { if (await adicionarFonteLocal()) { fon
 $('#segTema').onclick = e => { const v = e.target.dataset.v; if (v) { pref.tema = v; salvarPref(); aplicarTema(); marcarSeg('segTema', v); } };
 $('#segAuto').onclick = e => { const v = e.target.dataset.v; if (v) { pref.autoProximo = v === 'sim'; salvarPref(); marcarSeg('segAuto', v); } };
 $('#segLeg').onclick = e => { const v = e.target.dataset.v; if (v) { pref.legenda = v === 'sim'; salvarPref(); marcarSeg('segLeg', v); } };
+$('#segAudio').onclick = e => { const v = e.target.dataset.v; if (v) { pref.soAudio = v === 'sim'; salvarPref(); marcarSeg('segAudio', v); } };
 function fecharConfig() { $('#dlgConfig').close(); if (fontesMudaram) { fontesMudaram = false; escaneado = false; rotear(); } }
 $('#dlgConfig').addEventListener('close', () => { if (fontesMudaram) { fontesMudaram = false; escaneado = false; rotear(); } });
 $('#cfgOk').onclick = fecharConfig;

@@ -75,7 +75,7 @@ const ls = {
 };
 
 // ---------- preferências (por aparelho) ----------
-const pref = Object.assign({ tema: 'auto', filtro: 'todos', velocidade: 1, autoProximo: true, legenda: true }, ls.get('pref', {}));
+const pref = Object.assign({ tema: 'auto', filtro: 'todos', velocidade: 1, autoProximo: true, legenda: true, soAudio: false }, ls.get('pref', {}));
 const salvarPref = () => ls.set('pref', pref);
 function aplicarTema() { if (pref.tema === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = pref.tema; }
 aplicarTema();
